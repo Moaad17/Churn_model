@@ -2,3 +2,4 @@ env/
 mlflow/
 notebooks/
 src/_pycache__/
+.pytest_cache/
