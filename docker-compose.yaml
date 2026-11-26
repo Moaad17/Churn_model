@@ -1,13 +1,37 @@
+
 services:
+
   db:
     image: postgres:16
+    container_name: churn_db
+
     environment:
       POSTGRES_USER: churn
-      POSTGRES_PASSWORD: 20242025
+      POSTGRES_PASSWORD: 20262027
       POSTGRES_DB: churn
+
     ports:
       - "5432:5432"
+
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - churn_model_pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: churn_api
+
+    ports:
+      - "8000:8000"
+
+    depends_on:
+      - db
+
+    volumes:
+      - ./mlflow:/app/mlflow
+
 volumes:
-  pgdata:
+  churn_model_pgdata:
+    external: true

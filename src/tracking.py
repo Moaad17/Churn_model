@@ -47,7 +47,7 @@ def setup_mlflow():
     if experiment is None:
         client.create_experiment(
             name=experiment_name,
-            artifact_location=artifact_path.resolve().as_uri()
+            artifact_location="file:./mlflow/mlruns"
         )
 
     mlflow.set_experiment(experiment_name)

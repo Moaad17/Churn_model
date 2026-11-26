@@ -1,0 +1,102 @@
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install ruff
+
+      - name: Prepare MLflow model for API tests
+        run: |
+          mkdir -p mlflow
+          python - <<'PY'
+          import mlflow
+          import mlflow.sklearn
+          import pandas as pd
+          from mlflow.tracking import MlflowClient
+          from sklearn.dummy import DummyClassifier
+
+          from src.tracking import setup_mlflow
+
+          setup_mlflow()
+
+          customer = {
+              "gender": "Male",
+              "SeniorCitizen": 0,
+              "Partner": "Yes",
+              "Dependents": "No",
+              "tenure": 12,
+              "PhoneService": "Yes",
+              "MultipleLines": "No",
+              "InternetService": "DSL",
+              "OnlineSecurity": "No",
+              "OnlineBackup": "Yes",
+              "DeviceProtection": "No",
+              "TechSupport": "No",
+              "StreamingTV": "Yes",
+              "StreamingMovies": "No",
+              "Contract": "Month-to-month",
+              "PaperlessBilling": "Yes",
+              "PaymentMethod": "Electronic check",
+              "MonthlyCharges": 70.5,
+              "TotalCharges": 850.0,
+          }
+
+          model = DummyClassifier(strategy="prior")
+          model.fit(pd.DataFrame([customer, customer]), [0, 1])
+
+          with mlflow.start_run():
+              mlflow.sklearn.log_model(
+                  sk_model=model,
+                  artifact_path="model",
+                  registered_model_name="Telco-Churn-XGBoost",
+              )
+
+          MlflowClient().set_registered_model_alias(
+              "Telco-Churn-XGBoost",
+              "champion",
+              "1",
+          )
+          PY
+
+      - name: Run tests
+        run: python -m pytest -v
+
+      - name: Check code quality with Ruff
+        run: ruff check src api tests
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t churn-model-api:ci .
