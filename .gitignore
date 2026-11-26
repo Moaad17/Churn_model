@@ -1,0 +1,5 @@
+env/
+data/
+mlruns/
+notebooks/
+src/_pycache__/
