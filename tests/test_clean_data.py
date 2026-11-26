@@ -1,14 +1,15 @@
-import pandas as pd
 import sys
 from pathlib import Path
+
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.clean_data import (
-    remove_duplicates,
+    clean_data,
     convert_data_types,
     handle_missing_values,
-    clean_data,
+    remove_duplicates,
 )
 
 

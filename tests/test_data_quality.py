@@ -9,7 +9,6 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.clean_data import clean_data
 
-
 EXPECTED_COLUMNS = {
     "customerID", "gender", "SeniorCitizen", "Partner",
     "Dependents", "tenure", "PhoneService", "MultipleLines",

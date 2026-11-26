@@ -1,6 +1,4 @@
 from mlflow.sklearn import load_model
-import pandas as pd
-
 
 MODEL_URI = "models:/Telco-Churn-XGBoost@champion"
 

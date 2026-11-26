@@ -1,20 +1,18 @@
 
-import mlflow
 import mlflow.sklearn
-
-from sklearn.pipeline import Pipeline
-from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-from xgboost import XGBClassifier
-
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    roc_auc_score
+    roc_auc_score,
 )
+from sklearn.pipeline import Pipeline
+from xgboost import XGBClassifier
 
+import mlflow
 from src.preprocessing import build_preprocessor
 
 
