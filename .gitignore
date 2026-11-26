@@ -1,5 +1,4 @@
 env/
-data/
 mlflow/
 notebooks/
 src/_pycache__/
