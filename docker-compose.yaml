@@ -35,6 +35,23 @@ services:
     volumes:
       - ./mlflow:/app/mlflow
 
+  monitoring:
+    build:
+      context: .
+      dockerfile: Dockerfile.monitoring
+
+    profiles:
+      - monitoring
+
+    environment:
+      DATABASE_URL: ${EVIDENTLY_DATABASE_URL:-}
+
+    depends_on:
+      - db
+
+    volumes:
+      - ./reports:/app/reports
+
 volumes:
   churn_model_pgdata:
     external: true
