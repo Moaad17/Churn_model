@@ -3,7 +3,6 @@ fastapi==0.116.1
 uvicorn==0.35.0
 pydantic==2.11.7
 
-# Model runtime: match the registered model's MLmodel and requirements
 mlflow==3.18.0
 numpy==2.5.5
 pandas==3.1.1
@@ -23,4 +22,5 @@ matplotlib==3.10.7
 seaborn==0.13.2
 pytest
 httpx
-evidently
+evidently==0.7.23
+psycopg2-binary

@@ -23,6 +23,9 @@ services:
 
     container_name: churn_api
 
+    environment:
+      DB_HOST: db
+
     ports:
       - "8000:8000"
 
