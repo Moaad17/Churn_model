@@ -1,4 +1,0 @@
-evidently==0.7.23
-pandas==2.3.3
-SQLAlchemy==2.0.41
-psycopg[binary]==3.3.9

@@ -54,6 +54,39 @@ def create_drift_report(
         current_data=current,
     )
 
+    # Extract structured results from Evidently
+    results = snapshot.dict()
+
+    # Retrieve the global drift metric
+    drift_metric = next(
+        metric
+        for metric in results["metrics"]
+        if metric["metric_name"].startswith("DriftedColumnsCount")
+    )
+
+    # Extract the values
+    drifted_columns = int(drift_metric["value"]["count"])
+    drift_share = float(drift_metric["value"]["share"])
+    drift_threshold = float(drift_metric["config"]["drift_share"])
+
+    # Determine whether dataset drift is detected
+    dataset_drift = drift_share >= drift_threshold
+
+    print("\n===== DRIFT SUMMARY =====")
+    print(f"Drifted columns: {drifted_columns}")
+    print(f"Drift share: {drift_share:.2%}")
+    print(f"Drift threshold: {drift_threshold:.2%}")
+    print(f"Dataset drift: {dataset_drift}")
+
+    if dataset_drift:
+        print("🚨 ALERT: DATA DRIFT DETECTED")
+    else:
+        print("OK: NO SIGNIFICANT DATA DRIFT")
+
+    print("\n===== EVIDENTLY RESULTS =====")
+    print("Available keys:", results.keys())
+    print(results)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     snapshot.save_html(str(output_path))
     return output_path

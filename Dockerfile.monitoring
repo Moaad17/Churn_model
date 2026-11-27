@@ -2,9 +2,9 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-COPY requirements-monitoring.txt .
+COPY requirements.txt .
 
-RUN pip install --no-cache-dir -r requirements-monitoring.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src/evidently_monitoring_example.py ./src/evidently_monitoring_example.py
 
