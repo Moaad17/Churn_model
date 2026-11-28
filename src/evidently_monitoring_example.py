@@ -1,19 +1,17 @@
 import os
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 from evidently import Report
 from evidently.presets import DataDriftPreset
 from sqlalchemy import create_engine, text
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPORT_PATH = PROJECT_ROOT / "reports" / "evidently_demo.html"
 
 
 def create_drift_report(
-    database_url: Optional[str] = None,
+    database_url: str | None = None,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> Path:
     """Compare the synthetic reference and current cohorts with Evidently."""

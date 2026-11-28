@@ -1,11 +1,10 @@
 import os
 import random
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect, text
-
 
 SOURCE_TABLE = "customers_raw"
 TARGET_TABLE = "customers_simulated"
@@ -95,8 +94,8 @@ def _change_service(customer: dict, rng: random.Random) -> None:
 
 def simulate_customer_batch(
     existing_customers: pd.DataFrame,
-    new_customer_count: Optional[int] = None,
-    rng: Optional[random.Random] = None,
+    new_customer_count: int | None = None,
+    rng: random.Random | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return updated existing customers and a batch of new synthetic customers."""
     rng = rng or random.Random()
@@ -196,8 +195,8 @@ def _initialize_target_table(connection) -> None:
 
 
 def run_simulation(
-    database_url: Optional[str] = None,
-    new_customer_count: Optional[int] = None,
+    database_url: str | None = None,
+    new_customer_count: int | None = None,
 ) -> dict:
     """Run one simulation batch; suitable as an Airflow Python task callable."""
     database_url = database_url or os.environ.get("DATABASE_URL")
