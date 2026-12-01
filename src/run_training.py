@@ -7,6 +7,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 import mlflow
+from mlflow.sklearn import log_model
+from mlflow.models.signature import infer_signature
 from src.clean_data import clean_data
 from src.preprocessing import build_preprocessor
 from src.tracking import setup_mlflow, track_calibrated_model
@@ -78,11 +80,11 @@ def run_training() -> dict:
         mlflow.log_param("cv", 5)
         mlflow.log_metrics(metrics)
 
-        model_info = mlflow.sklearn.log_model(
+        model_info = log_model(
             sk_model=calibrated_model,
             artifact_path="model",
             registered_model_name=MODEL_NAME,
-            signature=mlflow.models.infer_signature(
+            signature=infer_signature(
                 X_train,
                 calibrated_model.predict_proba(X_train)[:, 1],
             ),
