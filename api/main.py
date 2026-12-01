@@ -1,4 +1,5 @@
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -19,14 +20,19 @@ app = FastAPI(
 # Project configuration
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATABASE_PATH = PROJECT_ROOT / "mlflow" / "mlflow.db"
-
-mlflow.set_tracking_uri(
-    f"sqlite:///{DATABASE_PATH.as_posix()}"
+MLFLOW_TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    f"sqlite:///{DATABASE_PATH.as_posix()}",
+)
+MODEL_NAME = "Telco-Churn-XGBoost"
+MODEL_URI = os.getenv(
+    "MODEL_URI",
+    f"models:/{MODEL_NAME}@champion",
 )
 
-# Load production model from MLflow
-MODEL_URI = "models:/Telco-Churn-XGBoost@champion"
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 
+# Load production model from MLflow
 model = None
 
 try:
@@ -47,8 +53,9 @@ def health_check():
 
     return {
         "status": "healthy",
-        "model": "Telco-Churn-XGBoost",
+        "model": MODEL_NAME,
         "version": "champion",
+        "uri": MODEL_URI,
     }
 
 

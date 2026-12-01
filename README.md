@@ -33,6 +33,7 @@ Projet de machine learning permettant de prédire la probabilité qu'un client r
 │   ├── predict.py
 │   ├── load_data.py
 │   ├── simulate_customers.py
+│   ├── run_training.py
 │   └── evidently_monitoring_example.py
 ├── notebooks/           # Exploration et expérimentation
 ├── tests/               # Tests unitaires et API
@@ -69,10 +70,11 @@ Créer le volume PostgreSQL utilisé par Compose :
 docker volume create churn_model_pgdata
 ```
 
-Démarrer PostgreSQL et l'API :
+Démarrer PostgreSQL, entraîner le modèle puis lancer l'API :
 
 ```powershell
-docker compose up --build -d db api
+docker compose up --build db model-init
+docker compose up --build -d api
 ```
 
 Services disponibles :

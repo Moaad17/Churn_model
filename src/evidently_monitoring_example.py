@@ -81,10 +81,6 @@ def create_drift_report(
     else:
         print("OK: NO SIGNIFICANT DATA DRIFT")
 
-    print("\n===== EVIDENTLY RESULTS =====")
-    print("Available keys:", results.keys())
-    print(results)
-
     output_path.parent.mkdir(parents=True, exist_ok=True)
     snapshot.save_html(str(output_path))
     return output_path

@@ -3,3 +3,7 @@ mlflow/
 notebooks/
 src/_pycache__/
 .pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+.env

@@ -3,10 +3,10 @@ import os
 import pandas as pd
 from sqlalchemy import create_engine, text
 
-DB_USER = "churn"
-DB_PASSWORD = "20262027"
+DB_USER = os.getenv("DB_USER", "churn")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "20262027")
 DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_PORT = "5432"
+DB_PORT = os.getenv("DB_PORT", "5432")
 
 
 def load_monitoring_data():

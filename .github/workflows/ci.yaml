@@ -34,55 +34,7 @@ jobs:
       - name: Prepare MLflow model for API tests
         run: |
           mkdir -p mlflow
-          python - <<'PY'
-          import mlflow
-          import mlflow.sklearn
-          import pandas as pd
-          from mlflow.tracking import MlflowClient
-          from sklearn.dummy import DummyClassifier
-
-          from src.tracking import setup_mlflow
-
-          setup_mlflow()
-
-          customer = {
-              "gender": "Male",
-              "SeniorCitizen": 0,
-              "Partner": "Yes",
-              "Dependents": "No",
-              "tenure": 12,
-              "PhoneService": "Yes",
-              "MultipleLines": "No",
-              "InternetService": "DSL",
-              "OnlineSecurity": "No",
-              "OnlineBackup": "Yes",
-              "DeviceProtection": "No",
-              "TechSupport": "No",
-              "StreamingTV": "Yes",
-              "StreamingMovies": "No",
-              "Contract": "Month-to-month",
-              "PaperlessBilling": "Yes",
-              "PaymentMethod": "Electronic check",
-              "MonthlyCharges": 70.5,
-              "TotalCharges": 850.0,
-          }
-
-          model = DummyClassifier(strategy="prior")
-          model.fit(pd.DataFrame([customer, customer]), [0, 1])
-
-          with mlflow.start_run():
-              mlflow.sklearn.log_model(
-                  sk_model=model,
-                  artifact_path="model",
-                  registered_model_name="Telco-Churn-XGBoost",
-              )
-
-          MlflowClient().set_registered_model_alias(
-              "Telco-Churn-XGBoost",
-              "champion",
-              "1",
-          )
-          PY
+          python -m src.run_training
 
       - name: Run tests
         run: python -m pytest -v
