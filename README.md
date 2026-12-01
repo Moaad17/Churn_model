@@ -64,18 +64,20 @@ python -m pip install -r requirements.txt
 
 ## Utilisation avec Docker
 
-Créer le volume PostgreSQL utilisé par Compose :
-
-```powershell
-docker volume create churn_model_pgdata
-```
-
 Démarrer PostgreSQL, entraîner le modèle puis lancer l'API :
 
 ```powershell
-docker compose up --build db model-init
+docker compose up --build db db-init model-init
 docker compose up --build -d api
 ```
+
+Préparer les données et générer le rapport de dérive :
+
+```powershell
+docker compose --profile monitoring up --build monitoring-init monitoring
+```
+
+Pour garder les identifiants hors des sources, copier `.env.example` vers `.env` puis remplacer les valeurs.
 
 Services disponibles :
 
@@ -185,7 +187,7 @@ Exécuter le contrôle de style :
 ruff check src api tests
 ```
 
-Le workflow GitHub Actions `.github/workflows/ci.yaml` installe les dépendances, prépare un modèle factice pour les tests de l'API, exécute les tests, vérifie le code avec Ruff et construit l'image Docker.
+Le workflow GitHub Actions `.github/workflows/ci.yaml` installe les dépendances, entraîne et enregistre un modèle réel pour les tests de l'API, exécute les tests, vérifie le code avec Ruff et construit l'image Docker.
 
 ## Jeux de données et simulations
 
@@ -199,8 +201,3 @@ Le workflow GitHub Actions `.github/workflows/ci.yaml` installe les dépendances
 docker compose down
 ```
 
-Pour supprimer également les données PostgreSQL persistantes :
-
-```powershell
-docker volume rm churn_model_pgdata
-```

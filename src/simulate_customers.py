@@ -6,6 +6,8 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import create_engine, inspect, text
 
+from src.config import get_database_url
+
 SOURCE_TABLE = "customers_raw"
 TARGET_TABLE = "customers_simulated"
 MAX_NEW_CUSTOMERS = 20
@@ -201,7 +203,7 @@ def run_simulation(
     """Run one simulation batch; suitable as an Airflow Python task callable."""
     database_url = database_url or os.environ.get("DATABASE_URL")
     if not database_url:
-        raise ValueError("Set DATABASE_URL to the PostgreSQL connection URL.")
+        database_url = get_database_url("churn")
 
     engine = create_engine(database_url)
     try:

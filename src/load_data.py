@@ -1,7 +1,7 @@
-import os
-
 import pandas as pd
 from sqlalchemy import create_engine, text
+
+from src.config import get_database_url
 
 
 def load_data_from_postgres(
@@ -12,12 +12,7 @@ def load_data_from_postgres(
     """
 
     # Create a connection to the PostgreSQL database
-    database_url = os.getenv("DATABASE_URL")
-    if not database_url:
-        database_url = (
-            "postgresql+psycopg://churn:20262027@localhost:5432/churn"
-        )
-    engine = create_engine(database_url)
+    engine = create_engine(get_database_url())
 
     # Define the SQL query to retrieve all records
     query = text(f'SELECT * FROM "{table_name}"')

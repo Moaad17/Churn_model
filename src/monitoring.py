@@ -1,12 +1,7 @@
-import os
-
 import pandas as pd
 from sqlalchemy import create_engine, text
 
-DB_USER = os.getenv("DB_USER", "churn")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "20262027")
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_PORT = os.getenv("DB_PORT", "5432")
+from src.config import get_database_url
 
 
 def load_monitoring_data():
@@ -15,13 +10,11 @@ def load_monitoring_data():
     """
 
     reference_engine = create_engine(
-        f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}"
-        f"@{DB_HOST}:{DB_PORT}/churn"
+        get_database_url("churn")
     )
 
     current_engine = create_engine(
-        f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}"
-        f"@{DB_HOST}:{DB_PORT}/evidently_demo"
+        get_database_url("evidently_demo")
     )
 
     try:

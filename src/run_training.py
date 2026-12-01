@@ -1,14 +1,14 @@
 from pathlib import Path
 
 import pandas as pd
+from mlflow.models.signature import infer_signature
+from mlflow.sklearn import log_model
 from mlflow.tracking import MlflowClient
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 import mlflow
-from mlflow.sklearn import log_model
-from mlflow.models.signature import infer_signature
 from src.clean_data import clean_data
 from src.preprocessing import build_preprocessor
 from src.tracking import setup_mlflow, track_calibrated_model

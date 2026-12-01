@@ -7,3 +7,5 @@ src/_pycache__/
 __pycache__/
 *.py[cod]
 .env
+api/__pycache__/
+src/__pycache__/
