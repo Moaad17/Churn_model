@@ -6,6 +6,7 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY src/evidently_monitoring_example.py ./src/evidently_monitoring_example.py
+COPY src/ ./src/
+COPY data/ ./data/
 
-CMD ["python", "/app/src/evidently_monitoring_example.py"]
+CMD ["python", "-m", "src.run_pipeline"]

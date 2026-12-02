@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 from src.clean_data import clean_data
 from src.config import get_database_url
@@ -11,9 +11,19 @@ DATA_PATH = PROJECT_ROOT / "data" / "raw" / "telco.csv"
 
 
 def prepare_monitoring_data() -> dict:
-    frame = clean_data(pd.read_csv(DATA_PATH))
-    reference = frame.iloc[: len(frame) // 2].copy()
-    current = frame.iloc[len(frame) // 2 :].copy()
+    reference = clean_data(pd.read_csv(DATA_PATH))
+    source_engine = create_engine(get_database_url("churn"))
+    try:
+        with source_engine.connect() as connection:
+            current = pd.read_sql(
+                text('SELECT * FROM "customers_simulated"'),
+                connection,
+            )
+    finally:
+        source_engine.dispose()
+    current = clean_data(current)
+
+    reference = reference.loc[:, current.columns]
 
     reference["batch"] = "reference"
     current["batch"] = "current"
@@ -34,6 +44,8 @@ def prepare_monitoring_data() -> dict:
     return {
         "reference_rows": len(reference),
         "current_rows": len(current),
+        "reference_source": str(DATA_PATH),
+        "current_source": "customers_simulated",
     }
 
 

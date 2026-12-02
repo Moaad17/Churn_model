@@ -3,7 +3,12 @@ import os
 
 def get_database_url(database_name: str = "churn") -> str:
     """Build the PostgreSQL URL used by local and Docker services."""
-    configured_url = os.getenv("DATABASE_URL")
+    specific_url_name = (
+        "EVIDENTLY_DATABASE_URL"
+        if database_name == "evidently_demo"
+        else f"{database_name.upper()}_DATABASE_URL"
+    )
+    configured_url = os.getenv(specific_url_name) or os.getenv("DATABASE_URL")
     if configured_url:
         return configured_url
 

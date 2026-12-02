@@ -90,34 +90,7 @@ def track_calibrated_model(
         Computed evaluation metrics.
     """
 
-    # Predictions
-    y_pred = model.predict(X_test)
-
-    # Churn probabilities
-    y_proba = model.predict_proba(X_test)[:, 1]
-
-    # Evaluation metrics
-    metrics = {
-        "brier_score": brier_score_loss(y_test, y_proba),
-        "log_loss": log_loss(y_test, y_proba),
-        "roc_auc": roc_auc_score(y_test, y_proba),
-        "accuracy": accuracy_score(y_test, y_pred),
-        "precision": precision_score(
-            y_test,
-            y_pred,
-            zero_division=0
-        ),
-        "recall": recall_score(
-            y_test,
-            y_pred,
-            zero_division=0
-        ),
-        "f1_score": f1_score(
-            y_test,
-            y_pred,
-            zero_division=0
-        )
-    }
+    metrics = evaluate_classifier(model, X_test, y_test)
 
     # Start MLflow run
     with mlflow.start_run(
@@ -147,3 +120,30 @@ def track_calibrated_model(
         )
 
     return metrics
+
+
+def evaluate_classifier(model, X_test, y_test):
+    """Calculate classification metrics without logging an MLflow run."""
+    y_pred = model.predict(X_test)
+    y_proba = model.predict_proba(X_test)[:, 1]
+    return {
+        "brier_score": brier_score_loss(y_test, y_proba),
+        "log_loss": log_loss(y_test, y_proba),
+        "roc_auc": roc_auc_score(y_test, y_proba),
+        "accuracy": accuracy_score(y_test, y_pred),
+        "precision": precision_score(
+            y_test,
+            y_pred,
+            zero_division=0
+        ),
+        "recall": recall_score(
+            y_test,
+            y_pred,
+            zero_division=0
+        ),
+        "f1_score": f1_score(
+            y_test,
+            y_pred,
+            zero_division=0
+        )
+    }

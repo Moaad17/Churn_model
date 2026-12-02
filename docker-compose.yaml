@@ -38,21 +38,6 @@ services:
       db:
         condition: service_healthy
 
-  monitoring-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    command: ["python", "-m", "src.prepare_monitoring_data"]
-
-    environment:
-      DB_HOST: db
-      DB_PASSWORD: ${DB_PASSWORD:-20262027}
-
-    depends_on:
-      db:
-        condition: service_healthy
-
   model-init:
     build:
       context: .
@@ -83,7 +68,7 @@ services:
       DB_HOST: db
       DB_PASSWORD: ${DB_PASSWORD:-20262027}
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-sqlite:///mlflow/mlflow.db}
-      MODEL_URI: ${MODEL_URI:-models:/Telco-Churn-XGBoost@champion}
+      MODEL_URI: ${MODEL_URI:-models:/Telco-Churn@champion}
 
     ports:
       - "8000:8000"
@@ -118,14 +103,18 @@ services:
       - monitoring
 
     environment:
-      DATABASE_URL: ${EVIDENTLY_DATABASE_URL:-postgresql+psycopg://churn:${DB_PASSWORD:-20262027}@db:5432/evidently_demo}
+      EVIDENTLY_DATABASE_URL: ${EVIDENTLY_DATABASE_URL:-postgresql+psycopg://churn:${DB_PASSWORD:-20262027}@db:5432/evidently_demo}
       DB_HOST: db
       DB_PASSWORD: ${DB_PASSWORD:-20262027}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-sqlite:///mlflow/mlflow.db}
+      API_URL: http://api:8000
 
     depends_on:
-      - db
+      api:
+        condition: service_healthy
 
     volumes:
+      - ./mlflow:/app/mlflow
       - ./reports:/app/reports
 
 volumes:

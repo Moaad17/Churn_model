@@ -1,18 +1,19 @@
 # Prédiction du churn client
 
-Projet de machine learning permettant de prédire la probabilité qu'un client résilie son abonnement télécom. Il couvre l'exploration des données, l'entraînement de plusieurs modèles, le suivi des expériences avec MLflow, l'exposition des prédictions via FastAPI et la surveillance des dérives de données avec Evidently.
+Projet de machine learning permettant de prédire la probabilité qu'un client résilie son abonnement télécom. Il couvre l'exploration des données, la sélection automatique d'un modèle, le suivi des expériences avec MLflow, l'exposition des prédictions via FastAPI et la surveillance des dérives de données avec Evidently.
 
 ## Fonctionnalités
 
 - Nettoyage et préparation des données clients
-- Comparaison de plusieurs modèles :
+- Sélection de modèle sur un jeu de validation séparé :
   - Régression logistique
   - Random Forest
   - XGBoost
+- Promotion uniquement si le candidat atteint ROC-AUC 0,70 et dépasse le champion sur le même jeu de test
 - Suivi des paramètres, métriques et artefacts avec MLflow
 - Modèle champion enregistré dans le registre MLflow
-- API REST pour les prédictions de churn
-- Génération de rapports Evidently sur les dérives de données
+- API REST pour les prédictions de churn, avec journalisation et rechargement du champion
+- Comparaison de la référence d'entraînement avec les données simulées, réentraînement si une dérive est détectée
 - Simulation de nouveaux profils clients
 - Tests automatisés et vérification avec Ruff
 - Exécution via Docker Compose
@@ -71,10 +72,10 @@ docker compose up --build db db-init model-init
 docker compose up --build -d api
 ```
 
-Préparer les données et générer le rapport de dérive :
+Simuler l'évolution des clients, comparer les données à la référence et réentraîner/promouvoir/recharger l'API si une dérive est détectée :
 
 ```powershell
-docker compose --profile monitoring up --build monitoring-init monitoring
+docker compose --profile monitoring up --build monitoring
 ```
 
 Pour garder les identifiants hors des sources, copier `.env.example` vers `.env` puis remplacer les valeurs.
@@ -131,16 +132,29 @@ Réponse :
 
 ```json
 {
-  "churn_probability": 0.42
+  "churn_probability": 0.42,
+  "prediction_id": 123
 }
 ```
+
+Chaque prédiction est enregistrée dans la table SQLite `prediction_logs` de `mlflow/mlflow.db`. Elle contient l'heure, l'URI du modèle, les caractéristiques reçues et la probabilité calculée.
+
+### Recharger le champion après promotion
+
+L'API charge le champion au démarrage. Après une promotion, le scénario de monitoring appelle automatiquement :
+
+```powershell
+Invoke-RestMethod "http://localhost:8000/reload" -Method Post
+```
+
+Le rechargement conserve le modèle précédent si le nouveau modèle ne peut pas être chargé.
 
 ## MLflow
 
 L'API charge le modèle enregistré sous l'URI suivante :
 
 ```text
-models:/Telco-Churn-XGBoost@champion
+models:/Telco-Churn@champion
 ```
 
 Pour lancer l'interface MLflow en local :
@@ -151,27 +165,26 @@ mlflow ui --backend-store-uri sqlite:///mlflow/mlflow.db --default-artifact-root
 
 Puis ouvrir http://localhost:5000.
 
-Avant de démarrer l'API, un modèle doit exister dans MLflow avec l'alias `champion` pour le modèle `Telco-Churn-XGBoost`. La fonction `setup_mlflow()` dans `src/tracking.py` initialise la connexion, la base d'expériences et le dossier des artefacts.
+Avant de démarrer l'API, un modèle doit exister dans MLflow avec l'alias `champion` pour le modèle `Telco-Churn`. La fonction `setup_mlflow()` dans `src/tracking.py` initialise la connexion, la base d'expériences et le dossier des artefacts. Les installations existantes conservent une compatibilité de lecture avec l'ancien registre `Telco-Churn-XGBoost`.
 
 ## Monitoring Evidently
 
-Le script `src/evidently_monitoring_example.py` compare deux jeux de données stockés dans PostgreSQL :
+Le scénario `src.run_pipeline` simule les clients actifs dans `customers_simulated`, puis le script `src/evidently_monitoring_example.py` compare :
 
-- `batch = "reference"`
-- `batch = "current"`
+- les données d'entraînement nettoyées depuis `data/raw/telco.csv` ;
+- le lot courant issu de `customers_simulated`.
 
-Les deux lots doivent être présents dans la table `customer_monitoring` d'une base PostgreSQL nommée `evidently_demo`.
+La comparaison est enregistrée dans `customer_monitoring` de la base `evidently_demo`. Une dérive détectée déclenche un nouvel entraînement. Le modèle sélectionné est promu uniquement s'il passe le seuil ROC-AUC et surpasse le champion sur le jeu de test ; l'API est ensuite rechargée.
 
 
 
-Exécuter avec Docker Compose :
+Exécuter le scénario complet avec Docker Compose :
 
 ```powershell
-$env:EVIDENTLY_DATABASE_URL = "postgresql+psycopg://churn:20262027@db:5432/evidently_demo"
 docker compose --profile monitoring up --build monitoring
 ```
 
-Le rapport HTML est généré dans `reports/evidently_demo.html`.
+Le rapport HTML est généré dans `reports/evidently_demo.html`. Le service `monitoring` attend que l'API soit saine, utilise la base MLflow partagée et appelle `/reload` après une promotion.
 
 ## Tests et qualité
 

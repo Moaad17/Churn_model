@@ -21,15 +21,17 @@ flowchart LR
 
     subgraph Training["Entraînement"]
         Clean["Nettoyage"]
-        Split["Découpage train/test"]
+        Split["Découpage train/validation/test"]
         Preprocess["Prétraitement"]
-        XGB["Pipeline XGBoost"]
+        Candidates["Logistic Regression / Random Forest / XGBoost"]
+        Select["Sélection sur validation"]
         Cal["Calibration sigmoid"]
-        Eval["Évaluation"]
+        Eval["Évaluation sur test"]
         Clean --> Split
         Split --> Preprocess
-        Preprocess --> XGB
-        XGB --> Cal
+        Preprocess --> Candidates
+        Candidates --> Select
+        Select --> Cal
         Cal --> Eval
     end
 
@@ -59,11 +61,13 @@ flowchart LR
     CSV --> Clean
     Eval --> SQLite
     Eval --> Store
-    Eval --> Alias
+    Eval --> Decision["Seuil + comparaison au champion"]
+    Decision -->|"si supérieur"| Alias
     CSV --> DB
     DB --> Raw
     Raw --> Sim
     CSV --> MonitorDB
+    Sim --> MonitorDB
     MonitorDB --> Monitor
     Monitor --> Evidently
     Evidently --> Reports
@@ -81,14 +85,14 @@ flowchart LR
 | `src/clean_data.py` | Suppression des doublons, conversions de types et valeurs manquantes |
 | `src/preprocessing.py` | Standardisation numérique et encodage one-hot catégoriel |
 | `src/train.py` | Configuration des modèles candidats |
-| `src/run_training.py` | Orchestration de l’entraînement du modèle champion |
+| `src/run_training.py` | Sélection sur validation, comparaison au champion sur test et promotion |
 | `src/tracking.py` | Configuration MLflow et journalisation des métriques |
 | `src/evaluate.py` | Calcul des mesures d’évaluation |
 | `src/predict.py` | Chargement du modèle MLflow et création de prédictions |
 | `src/load_data.py` | Lecture de données depuis PostgreSQL |
 | `src/load_csv_to_postgres.py` | Chargement du CSV dans `customers_raw` |
 | `src/simulate_customers.py` | Mise à jour et génération de profils synthétiques |
-| `src/prepare_monitoring_data.py` | Création des lots de référence et courants |
+| `src/prepare_monitoring_data.py` | Référence d’entraînement et lot courant simulé |
 | `src/evidently_monitoring_example.py` | Calcul de dérive et génération du rapport HTML |
 | `src/run_pipeline.py` | Point d’entrée combinant entraînement, simulation et rapport |
 | `src/config.py` | Construction centralisée des URLs PostgreSQL |
@@ -122,7 +126,7 @@ Base `churn` :
 
 Base `evidently_demo` :
 
-- `customer_monitoring` : données nettoyées divisées en deux lots ;
+- `customer_monitoring` : données d’entraînement nettoyées comparées aux clients simulés ;
   - `batch = "reference"` ;
   - `batch = "current"`.
 
@@ -141,30 +145,28 @@ sequenceDiagram
     Entrée->>Pipeline: lecture du CSV
     Pipeline->>Clean: suppression des doublons<br/>conversion des types<br/>remplacement des NA
     Clean->>ML: DataFrame nettoyé
-    ML->>ML: split stratifié 80/20
+    ML->>ML: split stratifié 60/20/20
     ML->>ML: standardisation + one-hot encoding
-    ML->>ML: entraînement XGBoost
+    ML->>ML: entraînement des trois candidats
+    ML->>ML: sélection sur ROC-AUC validation
     ML->>ML: calibration sigmoid avec validation croisée 5
-    ML->>ML: calcul des métriques
-    alt ROC-AUC < 0.70
-        ML-->>Pipeline: échec de promotion
-    else ROC-AUC >= 0.70
-        ML->>MLflow: journalisation des paramètres et métriques
-        ML->>MLflow: enregistrement de l’artefact
-        MLflow-->>Pipeline: modèle enregistré
-        Pipeline->>MLflow: alias champion assigné
+    ML->>ML: évaluation du candidat et du champion sur le même test
+    alt ROC-AUC < 0.70 ou candidat inférieur/égal au champion
+        ML-->>Pipeline: candidat enregistré sans promotion
+    else ROC-AUC >= 0.70 et supérieur au champion
+        ML->>MLflow: enregistrement de l’artefact et alias champion
     end
 ```
 
-Le modèle entraîlé est un pipeline scikit-learn contenant :
+Le modèle sélectionné est un pipeline scikit-learn contenant :
 
 1. un `ColumnTransformer` ;
 2. un standardiseur pour `tenure`, `MonthlyCharges` et `TotalCharges` ;
 3. un `OneHotEncoder` pour les caractéristiques catégorielles ;
-4. un `XGBClassifier` ;
+4. le classifieur sélectionné : `LogisticRegression`, `RandomForestClassifier` ou `XGBClassifier` ;
 5. une calibration de probabilités avec `CalibratedClassifierCV`.
 
-Les modèles Logistic Regression et Random Forest sont également définis pour la comparaison dans les notebooks ou les fonctions expérimentales. Le flux principal enregistre uniquement le modèle XGBoost calibré.
+Logistic Regression, Random Forest et XGBoost sont tous évalués par le flux principal. La validation sert au choix du candidat ; le jeu de test reste réservé à l’évaluation finale et à la comparaison équitable avec le champion. Le candidat doit aussi atteindre ROC-AUC 0,70. Le nouveau registre s’appelle `Telco-Churn` ; l’ancien nom `Telco-Churn-XGBoost` reste pris en charge pour lire un champion déjà enregistré.
 
 Les métriques suivies sont : ROC-AUC, accuracy, précision, rappel, F1-score, log loss et Brier score.
 
@@ -176,13 +178,13 @@ MLflow utilise :
 - des artefacts locaux : `mlflow/mlruns` ;
 - l’expérience : `Telco-Churn-Classification`.
 
-Le modèle principal porte le nom `Telco-Churn-XGBoost` et est enregistré avec une signature MLflow. L’URI de prédiction par défaut est :
+Le modèle principal porte le nom `Telco-Churn` et est enregistré avec une signature MLflow. L’URI de prédiction par défaut est :
 
 ```text
-models:/Telco-Churn-XGBoost@champion
+models:/Telco-Churn@champion
 ```
 
-La promotion utilise l’alias `champion` plutôt qu’un numéro de version codé en dur. Le seuil minimum de ROC-AUC est fixé à `0.70`.
+La promotion utilise l’alias `champion` plutôt qu’un numéro de version codé en dur. Elle requiert ROC-AUC >= `0.70` et un ROC-AUC supérieur à celui du champion sur le même test.
 
 ## 7. API d’inférence
 
@@ -195,10 +197,10 @@ flowchart LR
     Client["Client HTTP"] --> FastAPI["FastAPI"]
     FastAPI --> Pydantic["CustomerInput"]
     Pydantic --> Frame["Pandas DataFrame"]
-    Frame --> MLflow["Chargement models:/...@champion"]
-    MLflow --> Model["Pipeline calibré"]
+    Frame --> Model["Modèle champion chargé"]
     Model --> Probability["probabilité classe 1"]
     Probability --> JSON["JSON HTTP"]
+    JSON --> Log["prediction_logs<br/>SQLite"]
 ```
 
 ### 7.2 Endpoints
@@ -207,6 +209,7 @@ flowchart LR
 |---|---|---|---|
 | `GET` | `/health` | aucune | état du modèle et URI utilisée |
 | `POST` | `/predict` | objet `CustomerInput` | probabilité arrondie à quatre décimales |
+| `POST` | `/reload` | aucune | recharge l’alias champion sans remplacer le modèle actif si le chargement échoue |
 
 Exemple de sortie :
 
@@ -220,14 +223,16 @@ Une entrée invalide est rejetée avec une erreur HTTP `422`. Une erreur interne
 
 ## 8. Monitoring des dérives
 
-Le service de monitoring prépare puis compare deux populations :
+Le service de monitoring exécute un scénario complet :
 
-1. la première moitié du jeu nettoyé devient le lot de référence ;
-2. la deuxième moitié devient le lot courant ;
+1. `customers_simulated` est mis à jour avec des changements de services, contrats et profils synthétiques ;
+2. les données d’entraînement nettoyées deviennent la référence, et `customers_simulated` le lot courant ;
 3. Evidently produit `DataDriftPreset` ;
-4. le rapport HTML est enregistré dans `reports/evidently_demo.html`.
+4. le rapport HTML est enregistré dans `reports/evidently_demo.html` ;
+5. si une dérive est détectée, le pipeline réentraîne et compare un candidat au champion ;
+6. après promotion, le pipeline appelle `/reload` sur l’API.
 
-Une alerte est affichée lorsque la proportion de colonnes dérivantes atteint le seuil configuré par Evidently.
+Une alerte est affichée lorsque la proportion de colonnes dérivantes atteint le seuil configuré par Evidently. Sans dérive, le pipeline ne réentraîne pas le modèle.
 
 La simulation peut aussi maintenir une table PostgreSQL `customers_simulated` :
 
@@ -247,7 +252,6 @@ flowchart TB
     Compose --> DBInit["db-init"]
     Compose --> ModelInit["model-init"]
     Compose --> API["api"]
-    Compose --> MonitorInit["monitoring-init"]
     Compose --> Monitor["monitoring<br/>profil optionnel"]
 
     DBInit -->|"customers_raw"| DB
@@ -256,8 +260,10 @@ flowchart TB
     ModelInit -->|"écrit mlflow.db + artefacts"| Volume["volume/bind ./mlflow"]
     API -->|"charge le champion"| Volume
     API -->|"attend model-init terminé"| ModelInit
-    MonitorInit -->|"customer_monitoring"| DB
-    Monitor -->|"lit reference/current"| MonitorInit
+    Monitor -->|"simule et prépare les lots"| DB
+    Monitor -->|"lit reference/current"| DB
+    Monitor -->|"réentraîne et promeut si dérive"| Volume
+    Monitor -->|"POST /reload après promotion"| API
     Monitor -->|"écrit HTML"| ReportVolume["bind ./reports"]
 ```
 
@@ -267,13 +273,12 @@ Services principaux :
 - `db-init` : charge `telco.csv` dans `customers_raw` ;
 - `model-init` : entraîne puis promeut le modèle ;
 - `api` : FastAPI sur le port `8000` ;
-- `monitoring-init` : prépare les données Evidently ;
-- `monitoring` : génère le rapport HTML et appartient au profil Compose `monitoring`.
+- `monitoring` : simule les données, génère le rapport, puis réentraîne/promeut/recharge en cas de dérive ; appartient au profil Compose `monitoring`.
 
 Deux images Docker sont utilisées :
 
 - `Dockerfile` pour les services API, chargement de données, simulation, entraînement et préparation du monitoring ;
-- `Dockerfile.monitoring` pour l’exécution du script Evidently isolé.
+- `Dockerfile.monitoring` pour le scénario simulé complet de monitoring, réentraînement et rechargement.
 
 Les identifiants PostgreSQL peuvent être surchargés par des variables d’environnement ou un fichier `.env`.
 
@@ -336,10 +341,11 @@ Les healthchecks Docker empêchent l’API de démarrer tant que PostgreSQL n’
 
 - MLflow est configuré avec un stockage SQLite local et des artefacts sur disque, adapté au développement mais pas à une infrastructure distribuée ;
 - les volumes MLflow doivent être sauvegardés pour conserver le registre ;
-- l’API charge le modèle une seule fois au démarrage : aucun rechargement automatique n’est implémenté ;
+- l’API charge le modèle au démarrage et le scénario appelle `/reload` après une promotion ;
 - aucune authentification, aucun rate limiting et aucun TLS ne sont configurés pour l’API ;
 - les identifiants PostgreSQL disposent de valeurs locales par défaut ; ils doivent être remplacés en environnement partagé ;
-- la dérive est calculée sur des données divisées depuis le même fichier brut, pas sur des observations issues d’une production réelle ;
+- la dérive compare le jeu d’entraînement à des données synthétiques simulées, et non à des observations de production ;
+- les journaux de prédiction SQLite contiennent les caractéristiques reçues ; leur conservation et leur accès doivent être encadrés avant tout usage en production ;
 - le stockage du modèle, les volumes Docker et les rapports ne sont pas centralisés ;
 - la concurrence, le scaling horizontal et les mises à jour sans interruption ne sont pas encore adressés.
 
@@ -349,8 +355,7 @@ Une évolution vers la production pourrait inclure :
 
 - stockage PostgreSQL partagé ou objet storage pour MLflow ;
 - authentification de l’API et secrets externalisés ;
-- rechargement périodique ou versionné du modèle ;
-- collecte des prédictions et des caractéristiques réelles ;
+- collecte sécurisée des prédictions et des caractéristiques réelles ;
 - monitoring planifié et persistance des résultats Evidently ;
 - orchestration des tâches avec Airflow ;
 - observabilité : métriques Prometheus, logs structurés et traçage ;

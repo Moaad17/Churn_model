@@ -1,6 +1,6 @@
 from mlflow.sklearn import load_model
 
-MODEL_URI = "models:/Telco-Churn-XGBoost@champion"
+MODEL_URI = "models:/Telco-Churn@champion"
 
 
 def load_production_model():

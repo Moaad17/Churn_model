@@ -13,11 +13,17 @@ DEFAULT_REPORT_PATH = PROJECT_ROOT / "reports" / "evidently_demo.html"
 def create_drift_report(
     database_url: str | None = None,
     output_path: Path = DEFAULT_REPORT_PATH,
-) -> Path:
-    """Compare the synthetic reference and current cohorts with Evidently."""
-    database_url = database_url or os.environ.get("DATABASE_URL")
+) -> dict:
+    """Compare training data with simulated customers and save a report."""
+    database_url = (
+        database_url
+        or os.environ.get("EVIDENTLY_DATABASE_URL")
+        or os.environ.get("DATABASE_URL")
+    )
     if not database_url:
-        raise ValueError("Set DATABASE_URL to the evidently_demo PostgreSQL URL.")
+        raise ValueError(
+            "Set EVIDENTLY_DATABASE_URL to the evidently_demo PostgreSQL URL."
+        )
 
     query = text(
         "SELECT * FROM customer_monitoring WHERE batch = :batch"
@@ -43,8 +49,9 @@ def create_drift_report(
             "Both reference and current cohorts must contain customer records."
         )
 
-    reference = reference.drop(columns=["customerid", "batch"])
-    current = current.drop(columns=["customerid", "batch"])
+    columns_to_drop = ["customerid", "churn", "batch"]
+    reference = reference.drop(columns=columns_to_drop)
+    current = current.drop(columns=columns_to_drop)
 
     report = Report(metrics=[DataDriftPreset()])
     snapshot = report.run(
@@ -83,7 +90,13 @@ def create_drift_report(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     snapshot.save_html(str(output_path))
-    return output_path
+    return {
+        "path": str(output_path),
+        "dataset_drift": dataset_drift,
+        "drifted_columns": drifted_columns,
+        "drift_share": drift_share,
+        "drift_threshold": drift_threshold,
+    }
 
 
 if __name__ == "__main__":
